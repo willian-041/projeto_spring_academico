@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>Minhas Tarefas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #0b0f14;
+      color: #e8eef5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .container {
+      width: 90%;
+      max-width: 1200px;
+      margin: 40px auto;
+    }
+    h1 {
+      margin-bottom: 20px;
+      text-align: center;
+      font-size: 2rem;
+    }
+    .card {
+      background: #121821;
+      border: 1px solid #1f2a37;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.25);
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    input, button {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #263241;
+      background: #0f1520;
+      color: #e8eef5;
+      font-size: 1rem;
+    }
+    input { flex: 1; }
+    button {
+      cursor: pointer;
+    }
+    button.primary {
+      background: #1f6feb;
+      border-color: #1f6feb;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #1f2a37;
+      text-align: left;
+    }
+    tr:hover {
+      background: #0f1420;
+    }
+    .muted {
+      opacity: .75;
+      font-size: .95rem;
+    }
+    .pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid #2b384a;
+      display: inline-block;
+      font-size: .9rem;
+    }
+    .ok {
+      color: #33d17a;
+      border-color: #2e7d32;
+    }
+    .no {
+      color: #ff6b6b;
+      border-color: #8b1d1d;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1> Minhas Tarefas</h1>
+    <div class="card">
+      <div class="row">
+        <input id="titulo" placeholder="Título da tarefa">
+        <input id="descricao" placeholder="Descrição da tarefa">
+        <button class="primary" id="btnAdd">Adicionar</button>
+      </div>
+      <p class="muted">Esta página consome a API <code>/tarefas</code> do seu Spring Boot.</p>
+
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Título</th>
+            <th>Descrição</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+const API = '/tarefas';
+
+async function listar(){
+  const res = await fetch(API);
+  if(!res.ok){ alert('Falha ao listar tarefas'); return; }
+  const data = await res.json();
+  const tbody = document.querySelector('#tbl tbody');
+  tbody.innerHTML = '';
+  data.forEach(t => tbody.appendChild(row(t)));
+}
+
+function row(t){
+  const tr = document.createElement('tr');
+
+  const tdId = document.createElement('td'); tdId.textContent = t.id ?? '';
+  const tdTi = document.createElement('td'); tdTi.textContent = t.titulo ?? '';
+  const tdDe = document.createElement('td'); tdDe.textContent = t.descricao ?? '';
+
+  const tdSt = document.createElement('td');
+  const pill = document.createElement('span');
+  pill.className = 'pill ' + (t.concluida ? 'ok' : 'no');
+  pill.textContent = t.concluida ? 'Concluída' : 'Pendente';
+  tdSt.appendChild(pill);
+
+  const tdAc = document.createElement('td');
+  const btnToggle = document.createElement('button');
+  btnToggle.textContent = t.concluida ? '⬅️ Reabrir' : '✅ Concluir';
+  btnToggle.onclick = async () => {
+    const body = {...t, concluida: !t.concluida};
+    const r = await fetch(`${API}/${t.id}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    if(r.ok) listar(); else alert('Falha ao atualizar');
+  };
+
+  const btnDel = document.createElement('button');
+  btnDel.style.marginLeft = '6px';
+  btnDel.textContent = '🗑️ Excluir';
+  btnDel.onclick = async () => {
+    if(!confirm('Excluir tarefa #' + t.id + '?')) return;
+    const r = await fetch(`${API}/${t.id}`, {method:'DELETE'});
+    if(r.ok) listar(); else alert('Falha ao excluir');
+  };
+
+  tdAc.appendChild(btnToggle);
+  tdAc.appendChild(btnDel);
+
+  tr.append(tdId, tdTi, tdDe, tdSt, tdAc);
+  return tr;
+}
+
+async function adicionar(){
+  const titulo = document.getElementById('titulo').value.trim();
+  const descricao = document.getElementById('descricao').value.trim();
+  if(!titulo){ alert('Informe um título'); return; }
+  const res = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({titulo, descricao, concluida:false})});
+  if(res.ok){ document.getElementById('titulo').value=''; document.getElementById('descricao').value=''; listar(); }
+  else alert('Falha ao criar tarefa');
+}
+
+document.getElementById('btnAdd').addEventListener('click', adicionar);
+document.addEventListener('DOMContentLoaded', listar);
+</script>
+</body>
+</html>
+
